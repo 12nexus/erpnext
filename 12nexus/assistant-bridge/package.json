@@ -1,0 +1,16 @@
+{
+  "name": "erpnext-finance-assistant-bridge",
+  "private": true,
+  "type": "module",
+  "description": "Claude Agent SDK service behind the ERPNext Finance Assistant page",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.311",
+    "zod": "^4.6.7"
+  }
+}

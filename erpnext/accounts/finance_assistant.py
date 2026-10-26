@@ -1,0 +1,247 @@
+"""Server API for the Finance Assistant desk page (/app/finance-assistant).
+
+The chat itself runs in a separate service that calls these methods with the
+signed-in user's session, so every read and write goes through the normal
+ERPNext permission checks and is recorded against that user. Transactions are
+only ever created as drafts here; submitting one is a separate call made when
+the user presses Post on the draft card.
+"""
+
+import json
+
+import frappe
+from frappe import _
+from frappe.query_builder.functions import Sum
+from frappe.utils import flt, getdate, nowdate
+
+from erpnext.accounts.utils import get_fiscal_year
+
+ALLOWED_ROLES = {"Accounts Manager", "Accounts User", "System Manager"}
+
+# Submittable transactions the assistant may prepare as drafts.
+DRAFT_DOCTYPES = {"Journal Entry", "Payment Entry", "Purchase Invoice", "Sales Invoice"}
+
+# Masters the assistant may create directly (they do not move money).
+MASTER_DOCTYPES = {"Supplier", "Customer"}
+
+
+def _check_access():
+	if frappe.session.user == "Guest" or not ALLOWED_ROLES.intersection(frappe.get_roles()):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+
+def _parse(value):
+	if isinstance(value, str):
+		value = value.strip()
+		if value.startswith(("{", "[")):
+			return json.loads(value)
+	return value
+
+
+def _company(company=None):
+	return company or frappe.defaults.get_user_default("Company") or frappe.db.get_single_value(
+		"Global Defaults", "default_company"
+	)
+
+
+@frappe.whitelist()
+def context(company=None):
+	"""Who is asking, which company, and the chart of accounts the assistant may post to."""
+	_check_access()
+	company = _company(company)
+	currency = frappe.get_cached_value("Company", company, "default_currency")
+	today = nowdate()
+	try:
+		fiscal_year = get_fiscal_year(today, company=company, as_dict=True)
+		fy = {"name": fiscal_year.name, "from": str(fiscal_year.year_start_date), "to": str(fiscal_year.year_end_date)}
+	except Exception:
+		fy = None
+
+	accounts = frappe.get_all(
+		"Account",
+		filters={"company": company, "is_group": 0, "disabled": 0},
+		fields=["name", "root_type", "account_type", "parent_account", "balance_must_be", "account_currency"],
+		order_by="lft",
+	)
+	cost_centers = frappe.get_all(
+		"Cost Center", filters={"company": company, "is_group": 0, "disabled": 0}, pluck="name"
+	)
+	return {
+		"user": frappe.session.user,
+		"full_name": frappe.utils.get_fullname(frappe.session.user),
+		"company": company,
+		"currency": currency,
+		"today": today,
+		"fiscal_year": fy,
+		"accounts": accounts,
+		"cost_centers": cost_centers,
+		"money_accounts": account_balances(company=company, account_type="Bank,Cash"),
+	}
+
+
+@frappe.whitelist()
+def account_balances(as_of=None, company=None, accounts=None, root_type=None, account_type=None):
+	"""Closing balance (debit minus credit, company currency) of leaf accounts on a date."""
+	_check_access()
+	company = _company(company)
+	as_of = getdate(as_of or nowdate())
+	accounts = _parse(accounts)
+
+	filters = {"company": company, "is_group": 0}
+	if accounts:
+		filters["name"] = ["in", accounts if isinstance(accounts, list) else [accounts]]
+	if root_type:
+		filters["root_type"] = ["in", root_type.split(",")]
+	if account_type:
+		filters["account_type"] = ["in", account_type.split(",")]
+	names = frappe.get_list("Account", filters=filters, pluck="name", order_by="lft")
+	if not names:
+		return []
+
+	gle = frappe.qb.DocType("GL Entry")
+	totals = dict(
+		frappe.qb.from_(gle)
+		.select(gle.account, Sum(gle.debit - gle.credit))
+		.where(
+			(gle.company == company)
+			& (gle.is_cancelled == 0)
+			& (gle.posting_date <= as_of)
+			& (gle.account.isin(names))
+		)
+		.groupby(gle.account)
+		.run()
+	)
+	meta = {
+		a.name: a
+		for a in frappe.get_all(
+			"Account", filters={"name": ["in", names]}, fields=["name", "root_type", "account_type"]
+		)
+	}
+	return [
+		{
+			"account": name,
+			"root_type": meta[name].root_type,
+			"account_type": meta[name].account_type,
+			"balance": flt(totals.get(name), 2),
+		}
+		for name in names
+	]
+
+
+@frappe.whitelist(methods=["POST"])
+def create_draft(doc):
+	"""Insert a transaction as a draft (or a party master) and return its summary."""
+	_check_access()
+	doc = _parse(doc)
+	doctype = doc.get("doctype")
+	if doctype not in DRAFT_DOCTYPES | MASTER_DOCTYPES:
+		frappe.throw(_("The assistant cannot create {0} documents").format(doctype))
+
+	doc.pop("docstatus", None)
+	doc.pop("name", None)
+	if doctype in DRAFT_DOCTYPES:
+		doc.setdefault("company", _company())
+
+	new_doc = frappe.get_doc(doc)
+	new_doc.insert()
+	return summarize(new_doc.doctype, new_doc.name)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_draft(doctype, name, changes):
+	"""Apply field changes (child tables are replaced as a whole) to a draft."""
+	_check_access()
+	if doctype not in DRAFT_DOCTYPES:
+		frappe.throw(_("Only assistant transaction drafts can be updated here"))
+	doc = frappe.get_doc(doctype, name)
+	if doc.docstatus != 0:
+		frappe.throw(_("{0} {1} is already submitted; post a correcting entry instead").format(doctype, name))
+	changes = _parse(changes)
+	changes.pop("docstatus", None)
+	changes.pop("name", None)
+	doc.update(changes)
+	doc.save()
+	return summarize(doctype, name)
+
+
+@frappe.whitelist(methods=["POST"])
+def submit_draft(doctype, name):
+	"""Post a draft. Called from the Post button on a draft card, never by the model."""
+	_check_access()
+	if doctype not in DRAFT_DOCTYPES:
+		frappe.throw(_("Cannot submit {0} from the assistant").format(doctype))
+	doc = frappe.get_doc(doctype, name)
+	if doc.docstatus != 0:
+		frappe.throw(_("{0} {1} is not a draft").format(doctype, name))
+	doc.submit()
+	return summarize(doctype, name)
+
+
+@frappe.whitelist(methods=["POST"])
+def discard_draft(doctype, name):
+	"""Delete a draft the user rejected."""
+	_check_access()
+	if doctype not in DRAFT_DOCTYPES:
+		frappe.throw(_("Cannot discard {0} from the assistant").format(doctype))
+	if frappe.db.get_value(doctype, name, "docstatus") != 0:
+		frappe.throw(_("{0} {1} is not a draft").format(doctype, name))
+	frappe.delete_doc(doctype, name)
+	return {"doctype": doctype, "name": name, "deleted": True}
+
+
+@frappe.whitelist()
+def summarize(doctype, name):
+	"""Compact, display-ready view of a transaction for the draft card."""
+	_check_access()
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	out = {
+		"doctype": doctype,
+		"name": doc.name,
+		"docstatus": doc.docstatus,
+		"status": {0: "Draft", 1: "Posted", 2: "Cancelled"}.get(doc.docstatus),
+		"posting_date": str(doc.get("posting_date") or doc.get("transaction_date") or ""),
+		"remark": doc.get("user_remark") or doc.get("remarks") or "",
+		"lines": [],
+	}
+	if doctype == "Journal Entry":
+		out["reference"] = doc.cheque_no or ""
+		out["lines"] = [
+			{
+				"account": row.account,
+				"party": row.party or "",
+				"debit": flt(row.debit_in_account_currency),
+				"credit": flt(row.credit_in_account_currency),
+			}
+			for row in doc.accounts
+		]
+		out["total"] = flt(doc.total_debit)
+	elif doctype == "Payment Entry":
+		out["reference"] = doc.reference_no or ""
+		out["party"] = doc.party or ""
+		out["lines"] = [
+			{"account": doc.paid_to, "party": "", "debit": flt(doc.received_amount), "credit": 0},
+			{"account": doc.paid_from, "party": doc.party or "", "debit": 0, "credit": flt(doc.paid_amount)},
+		]
+		out["total"] = flt(doc.paid_amount)
+	elif doctype in ("Purchase Invoice", "Sales Invoice"):
+		out["party"] = doc.get("supplier") or doc.get("customer")
+		out["reference"] = doc.get("bill_no") or doc.get("po_no") or ""
+		out["lines"] = [
+			{
+				"item": row.item_name or row.item_code,
+				"account": row.get("expense_account") or row.get("income_account"),
+				"qty": flt(row.qty),
+				"amount": flt(row.amount),
+			}
+			for row in doc.items
+		]
+		out["taxes"] = flt(doc.total_taxes_and_charges)
+		out["total"] = flt(doc.grand_total)
+		out["outstanding"] = flt(doc.outstanding_amount)
+	elif doctype in MASTER_DOCTYPES:
+		out["status"] = "Created"
+	out["currency"] = doc.get("currency") or frappe.get_cached_value(
+		"Company", doc.get("company") or _company(), "default_currency"
+	)
+	return out

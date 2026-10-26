@@ -47,7 +47,7 @@ code_only_modules = {
 
 develop_version = "15.x.x-develop"
 
-app_include_js = "erpnext.bundle.js"
+app_include_js = ["erpnext.bundle.js", "/assets/erpnext/pwa/pwa.js"]
 app_include_css = "erpnext.bundle.css"
 web_include_css = "erpnext-web.bundle.css"
 email_css = "email_erpnext.bundle.css"
@@ -149,6 +149,9 @@ website_context = {
 }
 
 # nosemgrep
+# Serves /manifest.webmanifest and /sw.js for the installable desk (PWA)
+page_renderer = ["erpnext.pwa.PWARenderer"]
+
 website_route_rules = [
 	{"from_route": "/orders", "to_route": "Sales Order"},
 	{

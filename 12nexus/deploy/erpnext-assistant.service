@@ -1,0 +1,18 @@
+[Unit]
+Description=ERPNext Finance Assistant (Claude Agent SDK bridge)
+After=network-online.target docker.service
+
+[Service]
+User=shozibsayyed
+WorkingDirectory=/srv/erpnext-fork/12nexus/assistant-bridge
+Environment=PORT=8095
+Environment=ERP_URL=http://127.0.0.1:8085
+Environment=DATA_DIR=/srv/erpnext/assistant
+Environment=RULES_FILE=/srv/erpnext/assistant/rules.md
+Environment=TZ=Asia/Karachi
+ExecStart=/usr/bin/node server.mjs
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
