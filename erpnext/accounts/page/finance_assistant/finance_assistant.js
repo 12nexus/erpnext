@@ -9,7 +9,7 @@ frappe.pages["finance-assistant"].on_page_load = function (wrapper) {
 		title: __("Finance Assistant"),
 		single_column: true,
 	});
-	wrapper.assistant = new FinanceAssistant(page);
+	wrapper.assistant = new FinanceAssistant(page, wrapper);
 };
 
 const FA_API = "/assistant-api";
@@ -17,7 +17,8 @@ const FA_STORAGE_KEY = "finance_assistant_chat";
 const FA_MAX_IMAGE_SIDE = 2000;
 
 class FinanceAssistant {
-	constructor(page) {
+	constructor(page, wrapper) {
+		this.wrapper = wrapper;
 		this.page = page;
 		this.session_id = localStorage.getItem(FA_STORAGE_KEY) || null;
 		this.files = [];
@@ -76,6 +77,15 @@ class FinanceAssistant {
 			}
 		});
 		this.$send.on("click", () => this.send());
+
+		// Fill the screen below the page header so the composer sits at the bottom.
+		const fit = () => {
+			const top = this.$root.get(0).getBoundingClientRect().top + window.scrollY;
+			this.$root.css("height", `${Math.max(420, window.innerHeight - top - 12)}px`);
+		};
+		$(window).on("resize", fit);
+		setTimeout(fit, 0);
+		$(this.wrapper).on("show", fit);
 	}
 
 	autosize() {
