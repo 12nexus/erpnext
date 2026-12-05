@@ -28,7 +28,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_BYTES = 30 * 1024 * 1024;
 
 // Bump when BASE_PROMPT or the tools change, so older chats pick up the new prompt.
-const PROMPT_VERSION = 2;
+const PROMPT_VERSION = 3;
 
 const SESSIONS_DIR = path.join(DATA_DIR, "sessions");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
@@ -95,6 +95,7 @@ How you work:
 - For uploaded invoices or receipts: read the vendor, date, invoice number, line items, taxes and total; check whether it is already in the books (search by amount, date and supplier) before drafting; then draft the entry and attach the file to it with attach_upload.
 - For bank statements: compare against the books and list what is missing or different before proposing entries.
 - To change a posted entry, first ask the user which way they want it, in one short question with the options that make sense: (1) modify it in place: it is replaced by a corrected version named <name>-1 and the original stays as Cancelled, (2) cancel it and draft a fresh entry, (3) leave it and post a small correcting entry, or (4) delete it entirely. Do not choose for them. Then use propose_change (for 1, 2's cancel step, and 4) or create_draft (for 2's new entry and 3). The user confirms each change on its card; never say a change is done until you are told they confirmed it. Check that money accounts still stay positive after a change.
+- For foreign-currency receipts and conversions (Payoneer withdrawals, USD received), use get_exchange_rates for the conversion date. The effective rate is PKR that landed divided by the foreign amount converted (say whether fees are included). Compare it with the open-market buying rate (what an exchange company would have paid), the interbank buying rate and the mid-market rate, and give the PKR difference on the amount.
 - Prefer a Journal Entry for transfers between the company's own money accounts, expenses paid directly, money introduced, loans and reclasses. Use a Purchase Invoice when the user wants to track a supplier bill and its payment.
 - Keep answers short and suited to a phone screen. Use small tables for figures. No preamble.`;
 
@@ -223,7 +224,7 @@ async function handleChat(req, res) {
 		session.system_prompt = buildSystemPrompt(await erp.call("erpnext.accounts.finance_assistant.context"));
 		session.prompt_version = PROMPT_VERSION;
 		session.pending_notes.push(
-			"Your instructions and tools were updated since earlier in this chat: you can now draft Asset records and propose cancelling, modifying or deleting posted documents (propose_change). Follow the current instructions, not what you said earlier about being blocked."
+			"Your instructions and tools were updated since earlier in this chat: you can now draft Asset records, propose cancelling, modifying or deleting posted documents (propose_change), and look up open-market, interbank and mid-market exchange rates for any date (get_exchange_rates). Follow the current instructions, not what you said earlier about being blocked."
 		);
 	}
 	busy.add(session.id);

@@ -9,6 +9,8 @@ import crypto from "node:crypto";
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 
+import { exchangeRates } from "./rates.mjs";
+
 const FA = "erpnext.accounts.finance_assistant";
 const MAX_RESULT_CHARS = 60000;
 
@@ -23,6 +25,7 @@ export const TOOL_LABELS = {
 	attach_upload: "Attaching file",
 	tag_document: "Tagging entry",
 	propose_change: "Preparing change",
+	get_exchange_rates: "Checking exchange rates",
 };
 
 function ok(data) {
@@ -168,6 +171,15 @@ export function buildErpServer({ erp, emit, getUpload }) {
 					emit({ type: "change", change });
 					return { shown_to_user: true, status: "Waiting for the user to press Confirm", ...preview };
 				})
+			),
+			tool(
+				"get_exchange_rates",
+				"Market exchange rates against PKR on a given date (PKR per 1 unit): Pakistan open market (exchange companies' buying and selling, from forex.pk), interbank (buying/selling), and the global mid-market rate. Use it to compare the rate Payoneer or a bank actually gave (PKR received / foreign amount converted) with the market that day. For a weekend or holiday the open market shows the last published day; the result says which.",
+				{
+					date: z.string().optional().describe("YYYY-MM-DD, default today"),
+					currencies: z.array(z.string()).optional().describe("ISO codes, default ['USD']"),
+				},
+				guarded((a) => exchangeRates(a))
 			),
 			tool(
 				"attach_upload",
