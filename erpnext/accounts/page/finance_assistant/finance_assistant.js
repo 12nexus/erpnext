@@ -1,7 +1,8 @@
 // Finance Assistant: chat with an AI assistant about the books. The chat runs
 // in a separate service behind /assistant-api/ (see 12nexus/assistant-bridge);
 // this page only renders the conversation and the draft cards. Drafts are
-// posted by the Post button here, never by the assistant.
+// posted by the Post button here, never by the assistant. Changes to posted
+// entries (cancel, modify, delete) run only when Confirm is pressed here.
 
 frappe.pages["finance-assistant"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
@@ -136,6 +137,7 @@ class FinanceAssistant {
 				if (event.type === "user") this.add_user(event.text, event.files);
 				else if (event.type === "assistant" && event.text) this.add_assistant().set(event.text);
 				else if (event.type === "draft") this.render_card(event.summary);
+				else if (event.type === "change") this.render_change(event.change);
 			}
 			if (chat.busy) this.add_error(__("Still working on the last message. Reopen this chat in a moment."));
 			this.scroll();
@@ -185,7 +187,7 @@ class FinanceAssistant {
 		const $empty = $(`
 			<div class="fa-empty">
 				<h3>${__("Finance Assistant")}</h3>
-				<div>${__("Ask about your books, upload invoices or statements, or tell me what to record. Every entry comes back as a draft for you to post.")}</div>
+				<div>${__("Ask about your books, upload invoices or statements, or tell me what to record or fix. Every entry comes back as a draft for you to post, and changes to posted entries wait for your confirmation.")}</div>
 				<div class="fa-suggestions"></div>
 			</div>
 		`).appendTo(this.$messages);
@@ -246,13 +248,9 @@ class FinanceAssistant {
 
 	// ---- draft cards ------------------------------------------------------
 
-	render_card(summary) {
-		const key = `${summary.doctype}::${summary.name}`;
+	lines_table(summary) {
 		const esc = frappe.utils.escape_html;
 		const money = (v) => format_currency(v, summary.currency);
-		const color = { Draft: "orange", Posted: "green", Created: "blue", Discarded: "gray", Cancelled: "red" }[summary.status] || "gray";
-		const route = `/app/${frappe.router.slug(summary.doctype)}/${encodeURIComponent(summary.name)}`;
-
 		let rows = "";
 		for (const line of summary.lines || []) {
 			if ("item" in line) {
@@ -264,19 +262,33 @@ class FinanceAssistant {
 					<td class="num">${line.credit ? `Cr ${money(line.credit)}` : ""}</td></tr>`;
 			}
 		}
+		return rows ? `<table>${rows}</table>` : "";
+	}
+
+	doc_link(doctype, name, gone) {
+		const esc = frappe.utils.escape_html;
+		if (gone) return `<span class="text-muted small">${esc(name)}</span>`;
+		return `<a href="/app/${frappe.router.slug(doctype)}/${encodeURIComponent(name)}">${esc(name)}</a>`;
+	}
+
+	render_card(summary) {
+		const key = `${summary.doctype}::${summary.name}`;
+		const esc = frappe.utils.escape_html;
+		const money = (v) => format_currency(v, summary.currency);
+		const color = { Draft: "orange", Posted: "green", Created: "blue", Discarded: "gray", Cancelled: "red", Deleted: "gray" }[summary.status] || "gray";
 		const meta = [summary.posting_date, summary.party, summary.reference].filter(Boolean).map(esc).join(" · ");
-		const discarded = summary.status === "Discarded";
+		const discarded = summary.status === "Discarded" || summary.status === "Deleted";
 
 		const $card = $(`
 			<div class="fa-card">
 				<div class="fa-card-head">
 					<span>${esc(__(summary.doctype))}</span>
-					${discarded ? `<span class="text-muted small">${esc(summary.name)}</span>` : `<a href="${route}">${esc(summary.name)}</a>`}
+					${this.doc_link(summary.doctype, summary.name, discarded)}
 					<span class="indicator-pill ${color}">${esc(__(summary.status || ""))}</span>
 				</div>
 				${meta ? `<div class="fa-card-meta">${meta}</div>` : ""}
 				${summary.remark ? `<div class="fa-card-remark">${esc(summary.remark)}</div>` : ""}
-				${rows ? `<table>${rows}</table>` : ""}
+				${this.lines_table(summary)}
 				${summary.taxes ? `<div class="fa-card-total">${__("Taxes")} ${money(summary.taxes)}</div>` : ""}
 				${summary.total ? `<div class="fa-card-total">${__("Total")} ${money(summary.total)}</div>` : ""}
 				${
@@ -312,6 +324,89 @@ class FinanceAssistant {
 			frappe.show_alert({
 				message: action === "submit" ? __("{0} posted", [summary.name]) : __("Draft discarded"),
 				indicator: action === "submit" ? "green" : "gray",
+			});
+		} catch (e) {
+			$card.find(".fa-card-error").text(e.message);
+			$card.find(".fa-card-actions .btn").prop("disabled", false);
+		}
+	}
+
+	// ---- change cards -----------------------------------------------------
+
+	render_change(change) {
+		const key = `change::${change.id}`;
+		const esc = frappe.utils.escape_html;
+		const titles = { cancel: __("Cancel"), modify: __("Modify"), delete: __("Delete") };
+		const color = { Pending: "orange", Done: "green", Rejected: "gray" }[change.status] || "gray";
+		const status = change.status === "Pending" ? __("Waiting for you") : __(change.status);
+		const explain = {
+			cancel: __("The entry stays in the books as Cancelled and its effect is reversed."),
+			modify: __("The entry is cancelled and replaced by the corrected version below."),
+			delete: __("The entry is cancelled if posted and removed completely."),
+		}[change.action];
+		const before = change.before || {};
+		const after = change.after;
+		const gone = change.action === "delete" && change.status === "Done";
+
+		const $card = $(`
+			<div class="fa-card fa-change fa-change-${esc(change.action)}">
+				<div class="fa-card-head">
+					<span>${esc(titles[change.action])} ${esc(__(change.doctype))}</span>
+					${this.doc_link(change.doctype, change.name, gone)}
+					<span class="indicator-pill ${color}">${esc(status)}</span>
+				</div>
+				${change.reason ? `<div class="fa-card-remark">${esc(change.reason)}</div>` : ""}
+				<div class="fa-card-meta">${esc(explain)}</div>
+				${after ? `<div class="fa-change-label">${__("Now")}</div>` : ""}
+				${this.lines_table(before)}
+				${before.total ? `<div class="fa-card-total">${__("Total")} ${format_currency(before.total, before.currency)}</div>` : ""}
+				${
+					after
+						? `<div class="fa-change-label">${__("Becomes")} ${this.doc_link(after.doctype, after.name, change.status !== "Done")}</div>
+							${after.remark && after.remark !== before.remark ? `<div class="fa-card-remark">${esc(after.remark)}</div>` : ""}
+							${after.posting_date !== before.posting_date ? `<div class="fa-card-meta">${esc(after.posting_date)}</div>` : ""}
+							${this.lines_table(after)}
+							${after.total ? `<div class="fa-card-total">${__("Total")} ${format_currency(after.total, after.currency)}</div>` : ""}`
+						: ""
+				}
+				${
+					change.status === "Pending"
+						? `<div class="fa-card-actions">
+							<button class="btn btn-sm ${change.action === "modify" ? "btn-primary" : "btn-danger"} fa-confirm">${__("Confirm")}</button>
+							<button class="btn btn-default btn-sm fa-reject">${__("Reject")}</button>
+						</div>`
+						: ""
+				}
+				<div class="fa-card-error"></div>
+			</div>
+		`);
+
+		$card.find(".fa-confirm").on("click", () => this.change_action($card, change, "confirm"));
+		$card.find(".fa-reject").on("click", () => this.change_action($card, change, "reject"));
+
+		if (this.cards[key]) this.cards[key].replaceWith($card);
+		else $card.appendTo(this.$messages);
+		this.cards[key] = $card;
+	}
+
+	async change_action($card, change, action) {
+		$card.find(".fa-card-actions .btn").prop("disabled", true);
+		$card.find(".fa-card-error").empty();
+		try {
+			const res = await this.api("/changes", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ session_id: this.session_id, id: change.id, action }),
+			});
+			this.render_change(res.change);
+			// A draft card for the same document in this chat changes with it.
+			const draft = this.cards[`${change.doctype}::${change.name}`];
+			if (draft && action === "confirm") {
+				this.render_card(res.change.before || { doctype: change.doctype, name: change.name, status: "Deleted", lines: [] });
+			}
+			frappe.show_alert({
+				message: action === "confirm" ? __("{0} done", [change.name]) : __("Change rejected"),
+				indicator: action === "confirm" ? "green" : "gray",
 			});
 		} catch (e) {
 			$card.find(".fa-card-error").text(e.message);
@@ -422,6 +517,10 @@ class FinanceAssistant {
 						this.render_card(event.summary);
 						this.cards[`${event.summary.doctype}::${event.summary.name}`].insertBefore($status);
 						reply = null; // text after a card starts a new bubble
+					} else if (event.type === "change") {
+						this.render_change(event.change);
+						this.cards[`change::${event.change.id}`].insertBefore($status);
+						reply = null;
 					} else if (event.type === "error") {
 						this.add_error(event.text);
 					}

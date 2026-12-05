@@ -4,13 +4,16 @@ The chat itself runs in a separate service that calls these methods with the
 signed-in user's session, so every read and write goes through the normal
 ERPNext permission checks and is recorded against that user. Transactions are
 only ever created as drafts here; submitting one is a separate call made when
-the user presses Post on the draft card.
+the user presses Post on the draft card. Changes to posted documents (cancel,
+modify, delete) are only previewed for the assistant; apply_change runs when
+the user presses Confirm on the change card.
 """
 
 import json
 
 import frappe
 from frappe import _
+from frappe.desk.doctype.tag.tag import add_tag
 from frappe.query_builder.functions import Sum
 from frappe.utils import flt, getdate, nowdate
 
@@ -19,7 +22,10 @@ from erpnext.accounts.utils import get_fiscal_year
 ALLOWED_ROLES = {"Accounts Manager", "Accounts User", "System Manager"}
 
 # Submittable transactions the assistant may prepare as drafts.
-DRAFT_DOCTYPES = {"Journal Entry", "Payment Entry", "Purchase Invoice", "Sales Invoice"}
+DRAFT_DOCTYPES = {"Journal Entry", "Payment Entry", "Purchase Invoice", "Sales Invoice", "Asset"}
+
+# What the user can ask for on a document the assistant did not just draft.
+CHANGE_ACTIONS = {"cancel", "modify", "delete"}
 
 # Masters the assistant may create directly (they do not move money).
 MASTER_DOCTYPES = {"Supplier", "Customer"}
@@ -189,6 +195,91 @@ def discard_draft(doctype, name):
 	return {"doctype": doctype, "name": name, "deleted": True}
 
 
+def _changeable(action, doctype, name):
+	if action not in CHANGE_ACTIONS:
+		frappe.throw(_("Unknown change {0}").format(action))
+	if doctype not in DRAFT_DOCTYPES:
+		frappe.throw(_("The assistant cannot change {0} documents").format(doctype))
+	doc = frappe.get_doc(doctype, name)
+	if action == "cancel" and doc.docstatus != 1:
+		frappe.throw(_("{0} {1} is not posted, so there is nothing to cancel").format(doctype, name))
+	if action == "modify" and doc.docstatus == 0:
+		frappe.throw(_("{0} {1} is still a draft; update the draft instead").format(doctype, name))
+	return doc
+
+
+def _amended_copy(doc, changes):
+	"""Corrected copy of a cancelled document, named <name>-1 by ERPNext and carrying its tags."""
+	new = frappe.copy_doc(doc)
+	new.amended_from = doc.name
+	changes = _parse(changes) or {}
+	for field in ("docstatus", "name", "amended_from", "doctype"):
+		changes.pop(field, None)
+	new.update(changes)
+	new.insert()
+	for tag in frappe.get_all("Tag Link", filters={"document_type": doc.doctype, "document_name": doc.name}, pluck="tag"):
+		add_tag(tag, new.doctype, new.name)
+	return new
+
+
+def _delete(doc):
+	"""Delete a document, cancelling it first if posted, together with its ledger rows."""
+	if doc.docstatus == 1:
+		doc.cancel()
+	# ERPNext only removes cancelled GL/payment ledger rows on delete when this
+	# setting is on; turn it on for this delete only (same transaction).
+	setting = frappe.db.get_single_value("Accounts Settings", "delete_linked_ledger_entries")
+	if not setting:
+		frappe.db.set_single_value("Accounts Settings", "delete_linked_ledger_entries", 1)
+	frappe.delete_doc(doc.doctype, doc.name)
+	if not setting:
+		frappe.db.set_single_value("Accounts Settings", "delete_linked_ledger_entries", 0)
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_change(action, doctype, name, changes=None):
+	"""Check that a cancel/modify/delete can be done and show what it would look like. Writes nothing."""
+	_check_access()
+	doc = _changeable(action, doctype, name)
+	out = {"action": action, "doctype": doctype, "name": name, "before": summarize(doctype, name)}
+	try:
+		if action == "modify":
+			if doc.docstatus == 1:
+				doc.cancel()
+			new = _amended_copy(doc, changes)
+			new.submit()
+			out["after"] = summarize(new.doctype, new.name)
+		elif action == "delete":
+			_delete(frappe.get_doc(doctype, name))
+		else:
+			doc.cancel()
+	finally:
+		# Every check above really ran; undo all of it.
+		frappe.db.rollback()
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def apply_change(action, doctype, name, changes=None):
+	"""Cancel, modify (cancel + post a corrected copy) or delete. Called from the Confirm button, never by the model."""
+	_check_access()
+	doc = _changeable(action, doctype, name)
+	out = {"action": action, "doctype": doctype, "name": name}
+	if action == "cancel":
+		doc.cancel()
+		out["before"] = summarize(doctype, name)
+	elif action == "modify":
+		if doc.docstatus == 1:
+			doc.cancel()
+		new = _amended_copy(doc, changes)
+		new.submit()
+		out["before"] = summarize(doctype, name)
+		out["after"] = summarize(new.doctype, new.name)
+	else:
+		_delete(doc)
+	return out
+
+
 @frappe.whitelist()
 def summarize(doctype, name):
 	"""Compact, display-ready view of a transaction for the draft card."""
@@ -200,7 +291,7 @@ def summarize(doctype, name):
 		"name": doc.name,
 		"docstatus": doc.docstatus,
 		"status": {0: "Draft", 1: "Posted", 2: "Cancelled"}.get(doc.docstatus),
-		"posting_date": str(doc.get("posting_date") or doc.get("transaction_date") or ""),
+		"posting_date": str(doc.get("posting_date") or doc.get("transaction_date") or doc.get("purchase_date") or ""),
 		"remark": doc.get("user_remark") or doc.get("remarks") or "",
 		"lines": [],
 	}
@@ -239,6 +330,21 @@ def summarize(doctype, name):
 		out["taxes"] = flt(doc.total_taxes_and_charges)
 		out["total"] = flt(doc.grand_total)
 		out["outstanding"] = flt(doc.outstanding_amount)
+	elif doctype == "Asset":
+		book = doc.finance_books[0] if doc.get("finance_books") else None
+		plan = (
+			_("{0}, {1} depreciations from {2}").format(
+				book.depreciation_method, book.total_number_of_depreciations, book.depreciation_start_date
+			)
+			if doc.calculate_depreciation and book
+			else _("No depreciation")
+		)
+		out["party"] = doc.asset_category
+		out["reference"] = doc.location or ""
+		out["lines"] = [
+			{"item": doc.asset_name, "account": plan, "qty": flt(doc.asset_quantity), "amount": flt(doc.net_purchase_amount)}
+		]
+		out["total"] = flt(doc.net_purchase_amount)
 	elif doctype in MASTER_DOCTYPES:
 		out["status"] = "Created"
 	out["currency"] = doc.get("currency") or frappe.get_cached_value(

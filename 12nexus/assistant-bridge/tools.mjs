@@ -1,6 +1,10 @@
 // Tools the finance assistant may use. Reads go through ERPNext's own APIs;
 // writes only ever create or change drafts. There is deliberately no tool that
 // submits (posts) a transaction: posting happens when the user presses Post.
+// Changes to posted documents are only proposed here; they run when the user
+// presses Confirm on the change card.
+
+import crypto from "node:crypto";
 
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
@@ -18,6 +22,7 @@ export const TOOL_LABELS = {
 	discard_draft: "Discarding draft",
 	attach_upload: "Attaching file",
 	tag_document: "Tagging entry",
+	propose_change: "Preparing change",
 };
 
 function ok(data) {
@@ -127,7 +132,7 @@ export function buildErpServer({ erp, emit, getUpload }) {
 			),
 			tool(
 				"create_draft",
-				"Create a DRAFT transaction (Journal Entry, Payment Entry, Purchase Invoice, Sales Invoice) or a new Supplier/Customer. Drafts are shown to the user as a card with Post and Discard buttons; nothing reaches the books until the user presses Post. Pass the full document as ERPNext field names, e.g. {doctype:'Journal Entry', voucher_type:'Journal Entry', posting_date, cheque_no, cheque_date, title, user_remark, accounts:[{account, debit_in_account_currency, credit_in_account_currency, party_type, party, user_remark}]}.",
+				"Create a DRAFT transaction (Journal Entry, Payment Entry, Purchase Invoice, Sales Invoice), a draft fixed Asset record, or a new Supplier/Customer. Drafts are shown to the user as a card with Post and Discard buttons; nothing reaches the books until the user presses Post. Pass the full document as ERPNext field names, e.g. {doctype:'Journal Entry', voucher_type:'Journal Entry', posting_date, cheque_no, cheque_date, title, user_remark, accounts:[{account, debit_in_account_currency, credit_in_account_currency, party_type, party, user_remark}]}.",
 				{ doc: z.record(z.string(), z.any()).describe("Document with doctype") },
 				guarded(async ({ doc }) => draftResult(await erp.call(`${FA}.create_draft`, { doc })))
 			),
@@ -145,6 +150,23 @@ export function buildErpServer({ erp, emit, getUpload }) {
 					const res = await erp.call(`${FA}.discard_draft`, a);
 					emit({ type: "draft", summary: { doctype: a.doctype, name: a.name, status: "Discarded", lines: [] } });
 					return res;
+				})
+			),
+			tool(
+				"propose_change",
+				"Propose cancelling, modifying or deleting a POSTED (or cancelled) document: Journal Entry, Payment Entry, Purchase/Sales Invoice or Asset. Only call this after the user has told you which way they want it. ERPNext checks the change fully (nothing is saved) and the user sees a card with the before/after and Confirm/Reject buttons; nothing changes until they press Confirm. action 'cancel': the document stays in the books as Cancelled (its effect is reversed). 'modify': the document is cancelled and a corrected copy named <name>-1 is posted in its place, with the same tags and attachments; pass changes like update_draft (child tables such as accounts are replaced as a whole). 'delete': the document is cancelled if posted and then removed entirely, with no trace in the ledger.",
+				{
+					action: z.enum(["cancel", "modify", "delete"]),
+					doctype: z.string(),
+					name: z.string(),
+					changes: z.record(z.string(), z.any()).optional().describe("Only for modify"),
+					reason: z.string().describe("One plain sentence shown on the card: what is wrong and what this fixes"),
+				},
+				guarded(async ({ action, doctype, name, changes, reason }) => {
+					const preview = await erp.call(`${FA}.preview_change`, { action, doctype, name, changes: changes || null });
+					const change = { id: crypto.randomUUID(), action, doctype, name, changes: changes || null, reason, status: "Pending", ...preview };
+					emit({ type: "change", change });
+					return { shown_to_user: true, status: "Waiting for the user to press Confirm", ...preview };
 				})
 			),
 			tool(

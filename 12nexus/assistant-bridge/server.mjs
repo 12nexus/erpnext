@@ -27,6 +27,9 @@ const MAX_TURNS = Number(process.env.ASSISTANT_MAX_TURNS || 40);
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_BYTES = 30 * 1024 * 1024;
 
+// Bump when BASE_PROMPT or the tools change, so older chats pick up the new prompt.
+const PROMPT_VERSION = 2;
+
 const SESSIONS_DIR = path.join(DATA_DIR, "sessions");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const WORK_DIR = path.join(DATA_DIR, "work");
@@ -63,6 +66,13 @@ function listSessions(user) {
 		.map(({ id, title, updated }) => ({ id, title, updated }));
 }
 
+function upsertChange(session, change) {
+	const key = `change::${change.id}`;
+	const existing = session.events.find((e) => e.type === "change" && e.key === key);
+	if (existing) existing.change = { ...existing.change, ...change };
+	else session.events.push({ type: "change", key, change });
+}
+
 function upsertDraft(session, summary) {
 	const key = `${summary.doctype}::${summary.name}`;
 	const existing = session.events.find((e) => e.type === "draft" && e.key === key);
@@ -78,12 +88,13 @@ const BASE_PROMPT = `You are the finance assistant inside this company's ERPNext
 
 How you work:
 - Look things up with the tools instead of guessing. Use exact account names from the chart of accounts below. Quote amounts with the currency and thousands separators.
-- Every transaction you prepare is a DRAFT. The user sees it as a card with Post and Discard buttons and posts it themselves. You cannot post, cancel or amend anything. Never say an entry is recorded or posted until the user has pressed Post (you are told when they do).
+- Every transaction you prepare is a DRAFT. The user sees it as a card with Post and Discard buttons and posts it themselves. You cannot post anything yourself. Never say an entry is recorded or posted until the user has pressed Post (you are told when they do).
+- When something fixed is bought (equipment, furniture, devices), record the payment entry to the fixed-asset account and also draft the matching Asset record (doctype Asset), copying the fields of the company's earlier Asset records in the same category (look one up with get_document).
 - Before drafting, make sure you know the date, amount, source and destination accounts, party, and purpose. If something material is unclear (which account the money came from, whether a payment is personal or business, the expense category), ask one short question rather than guessing. If the user is clear, draft straight away.
 - Write a plain-English user_remark on every entry explaining what happened and why, and set a short unique reference key in cheque_no (and title), e.g. EXP-INTERNET-2026-10-27 or TRF-UBL-ALFALAH-2026-10-27.
 - For uploaded invoices or receipts: read the vendor, date, invoice number, line items, taxes and total; check whether it is already in the books (search by amount, date and supplier) before drafting; then draft the entry and attach the file to it with attach_upload.
 - For bank statements: compare against the books and list what is missing or different before proposing entries.
-- Mistakes in posted entries are fixed with one small correcting (reclass) entry, not by cancelling.
+- To change a posted entry, first ask the user which way they want it, in one short question with the options that make sense: (1) modify it in place: it is replaced by a corrected version named <name>-1 and the original stays as Cancelled, (2) cancel it and draft a fresh entry, (3) leave it and post a small correcting entry, or (4) delete it entirely. Do not choose for them. Then use propose_change (for 1, 2's cancel step, and 4) or create_draft (for 2's new entry and 3). The user confirms each change on its card; never say a change is done until you are told they confirmed it. Check that money accounts still stay positive after a change.
 - Prefer a Journal Entry for transfers between the company's own money accounts, expenses paid directly, money introduced, loans and reclasses. Use a Purchase Invoice when the user wants to track a supplier bill and its payment.
 - Keep answers short and suited to a phone screen. Use small tables for figures. No preamble.`;
 
@@ -200,6 +211,7 @@ async function handleChat(req, res) {
 			title: (text || files[0].name).slice(0, 70),
 			created: new Date().toISOString(),
 			system_prompt: buildSystemPrompt(ctx),
+			prompt_version: PROMPT_VERSION,
 			sdk_session_id: null,
 			pending_notes: [],
 			uploads: {},
@@ -207,6 +219,13 @@ async function handleChat(req, res) {
 		};
 	}
 	if (busy.has(session.id)) return sendJson(res, 409, { error: "Still working on the previous message" });
+	if (session.prompt_version !== PROMPT_VERSION) {
+		session.system_prompt = buildSystemPrompt(await erp.call("erpnext.accounts.finance_assistant.context"));
+		session.prompt_version = PROMPT_VERSION;
+		session.pending_notes.push(
+			"Your instructions and tools were updated since earlier in this chat: you can now draft Asset records and propose cancelling, modifying or deleting posted documents (propose_change). Follow the current instructions, not what you said earlier about being blocked."
+		);
+	}
 	busy.add(session.id);
 
 	res.writeHead(200, {
@@ -245,6 +264,9 @@ async function handleChat(req, res) {
 		const emit = (event) => {
 			if (event.type === "draft") {
 				upsertDraft(session, event.summary);
+				segment = null;
+			} else if (event.type === "change") {
+				upsertChange(session, event.change);
 				segment = null;
 			}
 			send(event);
@@ -330,6 +352,49 @@ async function handleDraftAction(req, res) {
 	sendJson(res, 200, { summary: session.events.find((e) => e.key === `${doctype}::${name}`).summary });
 }
 
+const CHANGE_DONE = {
+	cancel: (c) => `The user confirmed: ${c.doctype} ${c.name} is now cancelled.`,
+	modify: (c) => `The user confirmed: ${c.doctype} ${c.name} was cancelled and replaced by ${c.after?.name}, now posted.`,
+	delete: (c) => `The user confirmed: ${c.doctype} ${c.name} was deleted and no longer exists.`,
+};
+
+// Confirm or reject a change the assistant proposed. The stored proposal is
+// applied, not anything sent by the browser, so the user confirms exactly
+// what the card showed.
+async function handleChangeAction(req, res) {
+	const { user, erp } = await authenticate(req);
+	const { session_id, id, action } = await readJson(req);
+	const session = loadSession(session_id, user);
+	if (!session) return sendJson(res, 404, { error: "Chat not found" });
+	const event = session.events.find((e) => e.type === "change" && e.key === `change::${id}`);
+	if (!event) return sendJson(res, 404, { error: "That change is not part of this chat" });
+	const change = event.change;
+	if (change.status !== "Pending") return sendJson(res, 409, { error: `This change is already ${change.status.toLowerCase()}` });
+
+	if (action === "reject") {
+		upsertChange(session, { id, status: "Rejected" });
+		session.pending_notes.push(`The user rejected the proposed ${change.action} of ${change.doctype} ${change.name}; nothing was changed.`);
+	} else if (action === "confirm") {
+		const result = await erp.call("erpnext.accounts.finance_assistant.apply_change", {
+			action: change.action,
+			doctype: change.doctype,
+			name: change.name,
+			changes: change.changes,
+		});
+		upsertChange(session, { ...result, id, status: "Done" });
+		// Keep any draft card for the same document in step.
+		const key = `${change.doctype}::${change.name}`;
+		if (session.events.some((e) => e.type === "draft" && e.key === key)) {
+			upsertDraft(session, result.before || { doctype: change.doctype, name: change.name, status: "Deleted", lines: [] });
+		}
+		session.pending_notes.push(CHANGE_DONE[change.action]({ ...change, ...result }));
+	} else {
+		return sendJson(res, 400, { error: "Unknown action" });
+	}
+	saveSession(session);
+	sendJson(res, 200, { change: event.change });
+}
+
 // ---------------------------------------------------------------------------
 
 const server = http.createServer(async (req, res) => {
@@ -338,6 +403,7 @@ const server = http.createServer(async (req, res) => {
 	try {
 		if (req.method === "POST" && route === "/chat") return await handleChat(req, res);
 		if (req.method === "POST" && route === "/drafts") return await handleDraftAction(req, res);
+		if (req.method === "POST" && route === "/changes") return await handleChangeAction(req, res);
 
 		const { user } = await authenticate(req);
 		if (req.method === "GET" && route === "/sessions") return sendJson(res, 200, { sessions: listSessions(user) });
