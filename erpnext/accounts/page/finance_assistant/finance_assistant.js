@@ -24,6 +24,7 @@ class FinanceAssistant {
 		this.session_id = localStorage.getItem(FA_STORAGE_KEY) || null;
 		this.files = [];
 		this.busy = false;
+		this.queue = []; // messages typed while a reply is running; sent one by one when it finishes
 		this.cards = {};
 
 		page.set_primary_action(__("New chat"), () => this.new_chat(), "add");
@@ -96,7 +97,8 @@ class FinanceAssistant {
 	}
 
 	update_send() {
-		this.$send.prop("disabled", this.busy || (!this.$input.val().trim() && !this.files.length));
+		this.$send.prop("disabled", !this.$input.val().trim() && !this.files.length);
+		this.$send.text(this.busy ? __("Queue") : __("Send"));
 	}
 
 	scroll() {
@@ -127,6 +129,7 @@ class FinanceAssistant {
 	}
 
 	async load(id) {
+		this.queue = []; // queued messages belong to the chat they were typed in
 		this.$messages.empty();
 		this.cards = {};
 		try {
@@ -139,8 +142,8 @@ class FinanceAssistant {
 				else if (event.type === "draft") this.render_card(event.summary);
 				else if (event.type === "change") this.render_change(event.change);
 			}
-			if (chat.busy) this.add_error(__("Still working on the last message. Reopen this chat in a moment."));
 			this.scroll();
+			if (chat.busy && !this.busy) this.wait_and_reload(chat.id);
 		} catch (e) {
 			this.session_id = null;
 			localStorage.removeItem(FA_STORAGE_KEY);
@@ -206,6 +209,11 @@ class FinanceAssistant {
 
 	add_user(text, files = []) {
 		const $msg = $('<div class="fa-msg user"><div class="fa-bubble"></div></div>').appendTo(this.$messages);
+		this.add_user_body($msg, text, files);
+		return $msg;
+	}
+
+	add_user_body($msg, text, files) {
 		$msg.find(".fa-bubble").text(text || "");
 		if (files.length) {
 			$(`<div class="fa-files"></div>`)
@@ -457,25 +465,90 @@ class FinanceAssistant {
 
 	// ---- sending ----------------------------------------------------------
 
-	async send() {
+	send() {
 		const text = this.$input.val().trim();
-		if (this.busy || (!text && !this.files.length)) return;
+		if (!text && !this.files.length) return;
 
 		this.$messages.find(".fa-empty").remove();
-		this.add_user(text, this.files.map((f) => f.name));
-		const form = new FormData();
-		form.append("text", text);
-		if (this.session_id) form.append("session_id", this.session_id);
-		for (const file of this.files) form.append("files", file, file.name);
-
+		const item = { text, files: this.files };
+		item.$msg = this.add_user(text, item.files.map((f) => f.name));
 		this.files = [];
 		this.render_chips();
 		this.$input.val("");
 		this.autosize();
+
+		if (this.busy) {
+			// a reply is still running: hold this message and send it when the reply finishes
+			item.$msg.addClass("queued");
+			$(`<div class="fa-queued-note">${__("Queued")} · <a href="#">${__("remove")}</a></div>`)
+				.appendTo(item.$msg.find(".fa-bubble"))
+				.find("a")
+				.on("click", (e) => {
+					e.preventDefault();
+					this.queue = this.queue.filter((x) => x !== item);
+					item.$msg.remove();
+				});
+			this.queue.push(item);
+			this.update_send();
+			this.scroll();
+			return;
+		}
+		this.dispatch(item);
+	}
+
+	// The connection dropped (or the chat was reopened) while the assistant was working. The server finishes the
+	// reply on its own and saves it, so check every few seconds and reload the chat once it is done.
+	async wait_and_reload(id, keep_busy = false) {
+		const was_busy = this.busy;
+		this.busy = true;
+		this.update_send();
+		const $status = $(`<div class="fa-status"><span class="fa-dot"></span><span>${__("Connection dropped. The assistant is still working; the reply will show here when it's done")}…</span></div>`).appendTo(this.$messages);
+		this.scroll();
+		const queued = this.queue;
+		try {
+			for (let i = 0; i < 400; i++) { // up to ~20 minutes
+				await new Promise((r) => setTimeout(r, 3000));
+				if (this.session_id !== id) return; // user opened another chat
+				let chat;
+				try {
+					chat = await this.api(`/sessions/${id}`);
+				} catch (e) {
+					continue; // still offline: try again
+				}
+				if (!chat.busy) {
+					await this.load(id);
+					this.queue = queued; // keep messages queued before the drop and show them again
+					for (const item of queued) item.$msg.appendTo(this.$messages);
+					return;
+				}
+			}
+			this.add_error(__("The assistant is taking very long. Reopen this chat later to see the reply."));
+		} finally {
+			$status.remove();
+			if (!keep_busy) {
+				this.busy = was_busy;
+				this.update_send();
+				const next = !this.busy && this.queue.shift();
+				if (next) {
+					next.$msg.removeClass("queued").find(".fa-queued-note").remove();
+					next.$msg.appendTo(this.$messages);
+					this.dispatch(next);
+				}
+			}
+		}
+	}
+
+	async dispatch(item) {
+		const form = new FormData();
+		form.append("text", item.text);
+		if (this.session_id) form.append("session_id", this.session_id);
+		for (const file of item.files) form.append("files", file, file.name);
+
 		this.busy = true;
 		this.update_send();
 
-		const $status = $(`<div class="fa-status"><span class="fa-dot"></span><span>${__("Thinking")}</span></div>`).appendTo(this.$messages);
+		// the status line goes right after this message, before any messages still queued
+		const $status = $(`<div class="fa-status"><span class="fa-dot"></span><span>${__("Thinking")}</span></div>`).insertAfter(item.$msg);
 		this.scroll();
 		let reply = null;
 
@@ -528,12 +601,21 @@ class FinanceAssistant {
 				}
 			}
 		} catch (e) {
-			this.add_error(e.message);
+			if (this.session_id && !(e instanceof SyntaxError) && !/^Request failed|Still working/.test(e.message)) {
+				$status.remove();
+				await this.wait_and_reload(this.session_id, true);
+			} else this.add_error(e.message);
 		} finally {
 			$status.remove();
 			this.busy = false;
 			this.update_send();
 			this.scroll();
+			const next = this.queue.shift();
+			if (next) {
+				next.$msg.removeClass("queued").find(".fa-queued-note").remove();
+				next.$msg.appendTo(this.$messages); // after this reply
+				this.dispatch(next);
+			}
 		}
 	}
 }
