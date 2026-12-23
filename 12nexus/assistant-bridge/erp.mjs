@@ -27,7 +27,7 @@ function errorMessage(body, status) {
 	} catch {
 		// fall through
 	}
-	return `ERPNext returned HTTP ${status}`;
+	return `nERP returned HTTP ${status}`;
 }
 
 export class Erp {

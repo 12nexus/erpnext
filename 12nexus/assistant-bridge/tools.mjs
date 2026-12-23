@@ -99,7 +99,7 @@ export function buildErpServer({ erp, emit, getUpload }) {
 			),
 			tool(
 				"run_report",
-				"Run an ERPNext report (standard or custom query report) and return its rows. Useful: 'General Ledger' (filters company, from_date, to_date, account [list], party_type, party, group_by e.g. 'Group by Voucher (Consolidated)'), 'Trial Balance' (company, fiscal_year, from_date, to_date), 'Profit and Loss Statement' and 'Balance Sheet' (company, filter_based_on 'Date Range', period_start_date, period_end_date, periodicity 'Monthly'|'Yearly'), 'Accounts Payable' / 'Accounts Receivable' (company, report_date), plus the site's custom reports on the Finance dashboard.",
+				"Run an nERP report (standard or custom query report) and return its rows. Useful: 'General Ledger' (filters company, from_date, to_date, account [list], party_type, party, group_by e.g. 'Group by Voucher (Consolidated)'), 'Trial Balance' (company, fiscal_year, from_date, to_date), 'Profit and Loss Statement' and 'Balance Sheet' (company, filter_based_on 'Date Range', period_start_date, period_end_date, periodicity 'Monthly'|'Yearly'), 'Accounts Payable' / 'Accounts Receivable' (company, report_date), plus the site's custom reports on the Finance dashboard.",
 				{
 					report_name: z.string(),
 					filters: z.record(z.string(), z.any()).default({}),
@@ -116,7 +116,7 @@ export function buildErpServer({ erp, emit, getUpload }) {
 			),
 			tool(
 				"list_documents",
-				"Search any ERPNext doctype the user can read (Journal Entry, Journal Entry Account, GL Entry, Payment Entry, Purchase Invoice, Sales Invoice, Supplier, Customer, Account, Asset, Tag Link, ...). Filters use Frappe syntax, e.g. [[\"posting_date\",\">=\",\"2026-10-01\"],[\"docstatus\",\"=\",1]]. Child rows (e.g. Journal Entry Account) can be queried directly with parent in fields.",
+				"Search any nERP doctype the user can read (Journal Entry, Journal Entry Account, GL Entry, Payment Entry, Purchase Invoice, Sales Invoice, Supplier, Customer, Account, Asset, Tag Link, ...). Filters use Frappe syntax, e.g. [[\"posting_date\",\">=\",\"2026-10-01\"],[\"docstatus\",\"=\",1]]. Child rows (e.g. Journal Entry Account) can be queried directly with parent in fields.",
 				{
 					doctype: z.string(),
 					fields: z.array(z.string()).default(["name"]),
@@ -136,7 +136,7 @@ export function buildErpServer({ erp, emit, getUpload }) {
 			),
 			tool(
 				"create_draft",
-				"Create a DRAFT transaction (Journal Entry, Payment Entry, Purchase Invoice, Sales Invoice), a draft fixed Asset record, or a new Supplier/Customer. Drafts are shown to the user as a card with Post and Discard buttons; nothing reaches the books until the user presses Post. Pass the full document as ERPNext field names, e.g. {doctype:'Journal Entry', voucher_type:'Journal Entry', posting_date, cheque_no, cheque_date, title, user_remark, accounts:[{account, debit_in_account_currency, credit_in_account_currency, party_type, party, user_remark}]}.",
+				"Create a DRAFT transaction (Journal Entry, Payment Entry, Purchase Invoice, Sales Invoice), a draft fixed Asset record, or a new Supplier/Customer. Drafts are shown to the user as a card with Post and Discard buttons; nothing reaches the books until the user presses Post. Pass the full document as nERP field names, e.g. {doctype:'Journal Entry', voucher_type:'Journal Entry', posting_date, cheque_no, cheque_date, title, user_remark, accounts:[{account, debit_in_account_currency, credit_in_account_currency, party_type, party, user_remark}]}.",
 				{ doc: z.record(z.string(), z.any()).describe("Document with doctype") },
 				guarded(async ({ doc }) => draftResult(await erp.call(`${FA}.create_draft`, { doc })))
 			),
@@ -158,7 +158,7 @@ export function buildErpServer({ erp, emit, getUpload }) {
 			),
 			tool(
 				"propose_change",
-				"Propose cancelling, modifying or deleting a POSTED (or cancelled) document: Journal Entry, Payment Entry, Purchase/Sales Invoice or Asset. Only call this after the user has told you which way they want it. ERPNext checks the change fully (nothing is saved) and the user sees a card with the before/after and Confirm/Reject buttons; nothing changes until they press Confirm. action 'cancel': the document stays in the books as Cancelled (its effect is reversed). 'modify': the document is cancelled and a corrected copy named <name>-1 is posted in its place, with the same tags and attachments; pass changes like update_draft (child tables such as accounts are replaced as a whole). 'delete': the document is cancelled if posted and then removed entirely, with no trace in the ledger.",
+				"Propose cancelling, modifying or deleting a POSTED (or cancelled) document: Journal Entry, Payment Entry, Purchase/Sales Invoice or Asset. Only call this after the user has told you which way they want it. nERP checks the change fully (nothing is saved) and the user sees a card with the before/after and Confirm/Reject buttons; nothing changes until they press Confirm. action 'cancel': the document stays in the books as Cancelled (its effect is reversed). 'modify': the document is cancelled and a corrected copy named <name>-1 is posted in its place, with the same tags and attachments; pass changes like update_draft (child tables such as accounts are replaced as a whole). 'delete': the document is cancelled if posted and then removed entirely, with no trace in the ledger.",
 				{
 					action: z.enum(["cancel", "modify", "delete"]),
 					doctype: z.string(),
@@ -184,7 +184,7 @@ export function buildErpServer({ erp, emit, getUpload }) {
 			),
 			tool(
 				"attach_upload",
-				"Attach a file the user uploaded in this chat (by its upload id) to an ERPNext document, e.g. the invoice image to its Purchase Invoice or Journal Entry. Files are stored privately.",
+				"Attach a file the user uploaded in this chat (by its upload id) to an nERP document, e.g. the invoice image to its Purchase Invoice or Journal Entry. Files are stored privately.",
 				{ upload_id: z.string(), doctype: z.string(), name: z.string() },
 				guarded(async ({ upload_id, doctype, name }) => {
 					const upload = getUpload(upload_id);

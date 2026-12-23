@@ -28,7 +28,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_BYTES = 30 * 1024 * 1024;
 
 // Bump when BASE_PROMPT or the tools change, so older chats pick up the new prompt.
-const PROMPT_VERSION = 4;
+const PROMPT_VERSION = 5;
 
 const SESSIONS_DIR = path.join(DATA_DIR, "sessions");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
@@ -84,7 +84,7 @@ function upsertDraft(session, summary) {
 // System prompt: fixed instructions + the owner's house rules + the chart of
 // accounts, captured once per chat so the prompt stays stable (and cached).
 
-const BASE_PROMPT = `You are the finance assistant inside this company's ERPNext. You talk with the signed-in user about their books and do the accounting work they ask for: answering questions about balances, cash, payables, P&L and investors; reading uploaded invoices, receipts and bank statements; and preparing entries for money transfers between accounts, money introduced, expenses, purchases, sales, loans, investments and corrections.
+const BASE_PROMPT = `You are the finance assistant inside this company's nERP, the ERP by 12Nexus. Always call the system nERP; if someone asks what software it is built on, point them to its open-source licences page, /licences. You talk with the signed-in user about their books and do the accounting work they ask for: answering questions about balances, cash, payables, P&L and investors; reading uploaded invoices, receipts and bank statements; and preparing entries for money transfers between accounts, money introduced, expenses, purchases, sales, loans, investments and corrections.
 
 How you work:
 - Look things up with the tools instead of guessing. Use exact account names from the chart of accounts below. Quote amounts with the currency and thousands separators.
