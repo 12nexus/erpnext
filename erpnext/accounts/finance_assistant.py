@@ -280,6 +280,50 @@ def apply_change(action, doctype, name, changes=None):
 	return out
 
 
+# Documents whose Branch tag (accounting dimension) the assistant may set, posted or draft.
+BRANCH_DOCTYPES = {"Journal Entry": "accounts", "Payment Entry": None, "Purchase Invoice": "items", "Sales Invoice": "items"}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_branch(doctype, name, branch=None, accounts=None):
+	"""Set (or clear) the Branch tag on a document and its ledger rows. Only the tag changes, never amounts or
+	accounts, so it is allowed on posted documents. accounts: only tag the lines / ledger rows for these accounts."""
+	_check_access()
+	if doctype not in BRANCH_DOCTYPES:
+		frappe.throw(_("Branch can only be set on {0}").format(", ".join(BRANCH_DOCTYPES)))
+	if branch and not frappe.db.exists("Branch", branch):
+		frappe.throw(_("No branch named {0}. Branches: {1}").format(branch, ", ".join(frappe.get_all("Branch", pluck="name"))))
+	if not frappe.get_meta("GL Entry").has_field("branch"):
+		frappe.throw(_("The Branch accounting dimension is not set up"))
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	accounts = set(_parse(accounts) or [])
+	branch = branch or None
+
+	lines = 0
+	table = BRANCH_DOCTYPES[doctype]
+	if table:
+		for row in doc.get(table):
+			account = row.get("account") or row.get("expense_account") or row.get("income_account")
+			if accounts and account not in accounts:
+				continue
+			frappe.db.set_value(row.doctype, row.name, "branch", branch, update_modified=False)
+			lines += 1
+	if frappe.get_meta(doctype).has_field("branch") and (not table or not accounts):
+		frappe.db.set_value(doctype, name, "branch", branch, update_modified=False)
+
+	gl = frappe.qb.DocType("GL Entry")
+	q = frappe.qb.update(gl).set(gl.branch, branch).where((gl.voucher_type == doctype) & (gl.voucher_no == name))
+	if accounts:
+		q = q.where(gl.account.isin(list(accounts)))
+	q.run()
+	gl_rows = frappe.db.count("GL Entry", {"voucher_type": doctype, "voucher_no": name, "branch": branch or ("is", "not set"),
+		**({"account": ("in", list(accounts))} if accounts else {})})
+	doc.add_comment("Info", _("Branch set to {0} by the Finance Assistant{1}").format(
+		branch or _("(none)"), f" ({', '.join(sorted(accounts))})" if accounts else ""))
+	return {"doctype": doctype, "name": name, "branch": branch, "lines_tagged": lines, "ledger_rows": gl_rows}
+
+
 @frappe.whitelist()
 def summarize(doctype, name):
 	"""Compact, display-ready view of a transaction for the draft card."""

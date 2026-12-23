@@ -24,6 +24,7 @@ export const TOOL_LABELS = {
 	discard_draft: "Discarding draft",
 	attach_upload: "Attaching file",
 	tag_document: "Tagging entry",
+	set_branch: "Tagging branch",
 	propose_change: "Preparing change",
 	get_exchange_rates: "Checking exchange rates",
 };
@@ -191,6 +192,17 @@ export function buildErpServer({ erp, emit, getUpload }) {
 					const file = await erp.uploadFile({ ...upload, doctype, name });
 					return { attached: file.file_name, file_url: file.file_url, to: `${doctype} ${name}` };
 				})
+			),
+			tool(
+				"set_branch",
+				"Set the Branch tag (accounting dimension) on a Journal Entry, Payment Entry, Purchase Invoice or Sales Invoice, posted or draft. Only the tag changes, never amounts or accounts, so no confirmation card is needed. Pass accounts to tag only those lines (e.g. the expense or income line, not the bank line); leave it out to tag the whole document. Pass branch null to clear. For new drafts, put branch on each accounts row instead.",
+				{
+					doctype: z.string(),
+					name: z.string(),
+					branch: z.string().nullable().describe("Exact Branch name, e.g. 'AI Studio' or 'Virtual Assistance'"),
+					accounts: z.array(z.string()).optional().describe("Only tag lines for these exact account names"),
+				},
+				guarded((a) => erp.call(`${FA}.set_branch`, a))
 			),
 			tool(
 				"tag_document",
