@@ -1,19 +1,20 @@
 app_name = "erpnext"
-app_title = "ERPNext"
-app_publisher = "Frappe Technologies Pvt. Ltd."
-app_description = """ERP made simple"""
+app_title = "nERP"
+# nERP is 12Nexus's edition of ERPNext, © Frappe Technologies Pvt. Ltd. and contributors (see erpnext/nerp.py)
+app_publisher = "12Nexus; based on ERPNext by Frappe Technologies Pvt. Ltd. and contributors"
+app_description = """The AI-native ERP by 12Nexus"""
 app_icon = "fa fa-th"
-app_color = "#e74c3c"
-app_email = "hello@frappe.io"
+app_color = "#004EF0"
+app_email = "info@12nexus.net"
 app_license = "GNU General Public License (v3)"
-source_link = "https://github.com/frappe/erpnext"
-app_logo_url = "/assets/erpnext/images/erpnext-logo.svg"
+source_link = "https://github.com/12nexus/erpnext"
+app_logo_url = "/assets/erpnext/nerp/nerp-icon.svg"
 app_home = "/desk/home"
 
 add_to_apps_screen = [
 	{
 		"name": app_name,
-		"logo": "/assets/erpnext/images/erpnext-logo.svg",
+		"logo": "/assets/erpnext/nerp/nerp-icon.svg",
 		"title": app_title,
 		"route": app_home,
 		"setup_wizard_text": "Let's give your business a home.",
@@ -47,9 +48,9 @@ code_only_modules = {
 
 develop_version = "15.x.x-develop"
 
-app_include_js = ["erpnext.bundle.js", "/assets/erpnext/pwa/pwa.js"]
-app_include_css = "erpnext.bundle.css"
-web_include_css = "erpnext-web.bundle.css"
+app_include_js = ["erpnext.bundle.js", "/assets/erpnext/pwa/pwa.js", "/assets/erpnext/nerp/nerp.js?v=1"]
+app_include_css = ["erpnext.bundle.css", "/assets/erpnext/nerp/nerp.css?v=1"]
+web_include_css = ["erpnext-web.bundle.css", "/assets/erpnext/nerp/nerp-web.css?v=1"]
 email_css = "email_erpnext.bundle.css"
 
 app_include_icons = [
@@ -90,6 +91,7 @@ setup_wizard_requires = "assets/erpnext/js/setup_wizard.js"
 setup_wizard_stages = "erpnext.setup.setup_wizard.setup_wizard.get_setup_stages"
 
 after_install = "erpnext.setup.install.after_install"
+after_migrate = ["erpnext.nerp.apply_branding"]
 
 after_app_install = "erpnext.setup.install.after_app_install"
 after_app_uninstall = "erpnext.setup.install.after_app_uninstall"
@@ -144,8 +146,8 @@ calendars = ["Task", "Work Order", "Sales Order", "Holiday List", "ToDo"]
 website_generators = ["BOM", "Sales Partner"]
 
 website_context = {
-	"favicon": "/assets/erpnext/images/erpnext-favicon.svg",
-	"splash_image": "/assets/erpnext/images/erpnext-logo.svg",
+	"favicon": "/assets/erpnext/nerp/nerp-icon.svg",
+	"splash_image": "/assets/erpnext/nerp/nerp-logo.svg",
 }
 
 # nosemgrep
@@ -536,13 +538,13 @@ scheduler_events = {
 	],
 }
 
-email_brand_image = "assets/erpnext/images/erpnext-logo.jpg"
+email_brand_image = "assets/erpnext/pwa/icon-192.png"
 
 default_mail_footer = """
 	<span>
 		Sent via
-		<a class="text-muted" href="https://frappe.io/erpnext?source=via_email_footer" target="_blank">
-			ERPNext
+		<a class="text-muted" href="https://12nexus.net/products/nerp" target="_blank">
+			nERP
 		</a>
 	</span>
 """

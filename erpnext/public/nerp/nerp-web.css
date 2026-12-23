@@ -1,0 +1,31 @@
+/* nERP sign-in and other signed-out pages. Tokens and rules live in nerp.css next to this file. */
+@import url("/assets/erpnext/nerp/nerp.css?v=1");
+
+body[data-path="login"],
+body[data-path="update-password"] {
+	background: #021526;
+}
+body[data-path="login"] .page-card,
+body[data-path="update-password"] .page-card {
+	background: #fff;
+	border: 0;
+	border-top: 4px solid #004ef0;
+	border-radius: 14px;
+	padding: 36px 32px 32px;
+	max-width: 420px;
+	box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.6);
+}
+body[data-path="login"] .page-card .app-logo {
+	height: 42px;
+	width: auto;
+	max-width: none;
+	border-radius: 0;
+	margin-bottom: 8px;
+}
+body[data-path="login"] .page-card input[type="text"],
+body[data-path="login"] .page-card input[type="email"],
+body[data-path="login"] .page-card input[type="password"],
+body[data-path="login"] .page-card .es-button {
+	height: 40px;
+	font-size: 15px;
+}

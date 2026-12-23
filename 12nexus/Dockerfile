@@ -6,3 +6,6 @@
 ARG BASE=frappe/erpnext:v16.50.0
 FROM ${BASE}
 COPY --chown=frappe:frappe erpnext /home/frappe/frappe-bench/apps/erpnext/erpnext
+# Telemetry out, upstream names off pages and emails. Fails the build if anything moved.
+COPY 12nexus/patches/apply.py /tmp/nerp-apply.py
+RUN python3 /tmp/nerp-apply.py && find /home/frappe/frappe-bench/apps/frappe/frappe -name "*.pyc" -path "*telemetry*" -delete

@@ -12,7 +12,7 @@
 
 	add("link", { rel: "manifest", href: "/manifest.webmanifest" });
 	add("link", { rel: "apple-touch-icon", href: "/assets/erpnext/pwa/apple-touch-icon.png" });
-	add("meta", { name: "theme-color", content: "#ffffff" });
+	add("meta", { name: "theme-color", content: "#021526" });
 	add("meta", { name: "mobile-web-app-capable", content: "yes" });
 	add("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
 

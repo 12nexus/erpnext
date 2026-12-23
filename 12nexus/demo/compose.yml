@@ -1,0 +1,53 @@
+# Local nERP with an empty database, for demos, screenshots and testing a build before it ships.
+#   docker build -f 12nexus/Dockerfile -t 12nexus/nerp:local .   (from the repo root)
+#   docker compose -p nerp-demo -f 12nexus/demo/compose.yml up -d
+# Opens on http://localhost:8185. Passwords come from .env next to this file (not in git).
+x-app: &app
+  image: 12nexus/nerp:local
+  restart: "no"
+  networks: [nerp]
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+  environment:
+    FRAPPE_REDIS_CACHE: redis://redis-cache:6379
+    FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
+
+services:
+  db:
+    image: mariadb:11.8
+    networks: [nerp]
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci, --skip-character-set-client-handshake, --innodb-buffer-pool-size=256M]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes: [db:/var/lib/mysql]
+  redis-cache: {image: "redis:6.2-alpine", networks: [nerp]}
+  redis-queue: {image: "redis:6.2-alpine", networks: [nerp]}
+  backend:
+    <<: *app
+    depends_on: [db, redis-cache, redis-queue]
+  worker:
+    <<: *app
+    command: [bench, worker, --queue, "long,default,short"]
+    depends_on: [backend]
+  websocket:
+    <<: *app
+    command: [node, /home/frappe/frappe-bench/apps/frappe/socketio.js]
+    depends_on: [backend]
+  frontend:
+    <<: *app
+    command: [nginx-entrypoint.sh]
+    depends_on: [backend, websocket]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: nerp.localhost
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: 120
+      CLIENT_MAX_BODY_SIZE: 50m
+    ports: ["127.0.0.1:8185:8080"]
+
+volumes: {db: , sites: , logs: }
+networks: {nerp: }

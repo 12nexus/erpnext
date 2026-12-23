@@ -1,0 +1,149 @@
+"ERPNext","nERP"
+"ERPNext Settings","nERP Settings"
+"ERPNext User ID","nERP User ID"
+"ERPNext Integrations","Integrations"
+"Get to know ERPNext","Get to know nERP"
+"ERPNext will make a stock ledger entry for each transaction of this item. Keep unchecked for non-stock or service items.","nERP will make a stock ledger entry for each transaction of this item. Keep unchecked for non-stock or service items."
+"[Important] [ERPNext] Auto Reorder Errors","[Important] [nERP] Auto Reorder Errors"
+"Fiscal Year (requires ERPNext to be installed)","Fiscal Year"
+"Company Abbreviation (requires ERPNext to be installed)","Company Abbreviation"
+"Frappe Framework","nERP platform"
+"Welcome! Please sign in to continue.","Sign in to your company's books and operations."
+"<a href=""https://docs.frappe.io/framework/user/en/api/rest#1-token-based-authentication"" target=""_blank"">
+  Click here to learn about token-based authentication
+</a>"," "
+"<div class=""well"">
+    Edit list of Series in the box. Rules:
+    <ul>
+        <li>Each Series Prefix on a new line.</li>
+        <li>Allowed special characters are ""/"" and ""-""</li>
+        <li>
+            Optionally, set the number of digits in the series using dot (.)
+            followed by hashes (#). For example, "".####"" means that the series
+            will have four digits. Default is five digits.
+        </li>
+        <li>
+            You can also use variables in the series name by putting them
+            between (.) dots
+            <br>
+            Supported Variables:
+            <ul>
+                <li><code>.YYYY.</code> - Year in 4 digits</li>
+                <li><code>.YY.</code> - Year in 2 digits</li>
+                <li><code>.MM.</code> - Month</li>
+                <li><code>.DD.</code> - Day of month</li>
+                <li><code>.WW.</code> - Week of the year</li>
+                <li>
+                    <code>.{fieldname}.</code> - fieldname on the document e.g.
+                    <code>branch</code>
+                </li>
+                <li><code>.FY.</code> - Fiscal Year (requires ERPNext to be installed)</li>
+                <li><code>.ABBR.</code> - Company Abbreviation (requires ERPNext to be installed)</li>
+            </ul>
+        </li>
+    </ul>
+    Examples:
+    <ul>
+        <li>INV-</li>
+        <li>INV-10-</li>
+        <li>INVK-</li>
+        <li>INV-.YYYY.-.{branch}.-.MM.-.####</li>
+    </ul>
+</div>
+<br>
+","<div class=""well"">
+    Edit list of Series in the box. Rules:
+    <ul>
+        <li>Each Series Prefix on a new line.</li>
+        <li>Allowed special characters are ""/"" and ""-""</li>
+        <li>
+            Optionally, set the number of digits in the series using dot (.)
+            followed by hashes (#). For example, "".####"" means that the series
+            will have four digits. Default is five digits.
+        </li>
+        <li>
+            You can also use variables in the series name by putting them
+            between (.) dots
+            <br>
+            Supported Variables:
+            <ul>
+                <li><code>.YYYY.</code> - Year in 4 digits</li>
+                <li><code>.YY.</code> - Year in 2 digits</li>
+                <li><code>.MM.</code> - Month</li>
+                <li><code>.DD.</code> - Day of month</li>
+                <li><code>.WW.</code> - Week of the year</li>
+                <li>
+                    <code>.{fieldname}.</code> - fieldname on the document e.g.
+                    <code>branch</code>
+                </li>
+                <li><code>.FY.</code> - Fiscal Year</li>
+                <li><code>.ABBR.</code> - Company Abbreviation</li>
+            </ul>
+        </li>
+    </ul>
+    Examples:
+    <ul>
+        <li>INV-</li>
+        <li>INV-10-</li>
+        <li>INVK-</li>
+        <li>INV-.YYYY.-.{branch}.-.MM.-.####</li>
+    </ul>
+</div>
+<br>
+"
+"A Frappe Framework instance can function as an OAuth Client, Resource, or Authorization server. This DocType contains settings related to all three.","An nERP instance can function as an OAuth Client, Resource, or Authorization server. This DocType contains settings related to all three."
+"Enter static url parameters here (Eg. sender=ERPNext, username=ERPNext, password=1234 etc.)","Enter static url parameters here (Eg. sender=nERP, username=nERP, password=1234 etc.)"
+"Error connecting to QZ Tray Application...<br><br> You need to have QZ Tray application installed and running, to use the Raw Print feature.<br><br><a target=""_blank"" href=""https://qz.io/download/"">Click here to Download and install QZ Tray</a>.<br> <a target=""_blank"" href=""https://erpnext.com/docs/user/manual/en/setting-up/print/raw-printing"">Click here to learn more about Raw Printing</a>.","Error connecting to QZ Tray Application...<br><br> You need to have QZ Tray application installed and running, to use the Raw Print feature.<br><br><a target=""_blank"" href=""https://qz.io/download/"">Click here to Download and install QZ Tray</a>.<br> "
+"Failed to request login to Frappe Cloud","Failed to request login to Hosting"
+"For help see <a href=""https://frappeframework.com/docs/user/en/guides/portal-development/web-forms"" target=""_blank"" rel=""noopener noreferrer"">Client Script API and Examples</a>","For help see Client Script API and Examples"
+"Frappe","nERP"
+"Frappe Framework Version","nERP platform Version"
+"Frappe Mail","Hosted Mail"
+"Frappe Mail OAuth Error","Hosted Mail OAuth Error"
+"Frappe Mail Site","Hosted Mail Site"
+"Frappe Support","nERP Support"
+"Frappe no longer uses Gravatar because it can disclose hashed email addresses to a third-party service. To fully stop this behavior, existing Gravatar image URLs must be deleted.","nERP no longer uses Gravatar because it can disclose hashed email addresses to a third-party service. To fully stop this behavior, existing Gravatar image URLs must be deleted."
+"Frappe page builder using components","Page builder using components"
+"Guidelines and policies on vulnerability reporting. Defaults to `https://frappe.io/security`","Guidelines and policies on vulnerability reporting."
+"New line separated list of allowed public client URLs (eg <code>https://frappe.io</code>), or <code>*</code> to accept all.
+<br>
+Public clients are restricted by default.","New line separated list of allowed public client URLs (eg <code>https://example.com</code>), or <code>*</code> to accept all.
+<br>
+Public clients are restricted by default."
+"Open Frappe CRM","Open External CRM"
+"Open Frappe Helpdesk","Open the helpdesk"
+"Please visit https://frappecloud.com/docs/sites/migrate-an-existing-site#encryption-key for more information.","Please contact support for help with the encryption key."
+"Sub-domain provided by erpnext.com","Sub-domain provided by 12nexus.net"
+"Switch to Frappe CRM","Switch to External CRM"
+"Update from Frappe Cloud","Update from Hosting"
+"Validate Frappe Mail Settings","Validate Hosted Mail Settings"
+"Visit Frappe Support Portal","Visit nERP Support Portal"
+"Website, email or phone where vulnerabilities can be reported. Defaults to `https://security.frappe.io`","Website, email or phone where vulnerabilities can be reported."
+"<div style=""margin-bottom:10px; color: var(--gray-500) !important;"">Define alternate units for this item. Eg: 1 Box = 12 Nos, set conversion factor as 12. (Will also apply for variants) <a href=""https://docs.frappe.io/erpnext/uom"" target=""_blank"">Learn more &#8594;</a></div>","<div style=""margin-bottom:10px; color: var(--gray-500) !important;"">Define alternate units for this item. Eg: 1 Box = 12 Nos, set conversion factor as 12. (Will also apply for variants) </div>"
+"Allowed Users is not required as Frappe CRM is already installed on the site.","Allowed Users is not required as External CRM is already installed on the site."
+"Allowed Users is required for data synchronization from remote Frappe CRM site.","Allowed Users is required for data synchronization from remote External CRM site."
+"By default, the Supplier Name is set as per the Supplier Name entered. If you want Suppliers to be named by a <a href='https://docs.erpnext.com/docs/user/manual/en/setting-up/settings/naming-series' target='_blank'>Naming Series</a> choose the 'Naming Series' option.","By default, the Supplier Name is set as per the Supplier Name entered. If you want Suppliers to be named by a Naming Series choose the 'Naming Series' option."
+"Enable Frappe CRM Data Synchronization","Enable External CRM Data Synchronization"
+"Frappe CRM","External CRM"
+"Frappe CRM Allowed User","External CRM Allowed User"
+"Frappe CRM data synchronization is not enabled on ERPNext. Contact System Manager of ERPNext.","External CRM data synchronization is not enabled on nERP. Contact System Manager of nERP."
+"Frappe School","Training"
+"If enabled, formula for <b>Qty to Order</b>: <br>
+Required Qty (BOM) - <a href=""https://docs.frappe.io/erpnext/user/manual/en/projected-quantity"">Projected Qty</a>. <br> This helps avoid over-ordering.","If enabled, formula for <b>Qty to Order</b>: <br>
+Required Qty (BOM) - Projected Qty. <br> This helps avoid over-ordering."
+"If enabled, formula for <b>Required Qty</b>: <br>
+Required Qty (BOM) - <a href=""https://docs.frappe.io/erpnext/user/manual/en/projected-quantity"">Projected Qty</a>. <br> This helps avoid over-ordering.","If enabled, formula for <b>Required Qty</b>: <br>
+Required Qty (BOM) - Projected Qty. <br> This helps avoid over-ordering."
+"If this option is configured 'Yes', ERPNext will prevent you from creating a Purchase Invoice or Receipt without creating a Purchase Order first. This configuration can be overridden for a particular supplier by enabling the 'Allow Purchase Invoice Creation Without Purchase Order' checkbox in the Supplier master.","If this option is configured 'Yes', nERP will prevent you from creating a Purchase Invoice or Receipt without creating a Purchase Order first. This configuration can be overridden for a particular supplier by enabling the 'Allow Purchase Invoice Creation Without Purchase Order' checkbox in the Supplier master."
+"If this option is configured 'Yes', ERPNext will prevent you from creating a Purchase Invoice without creating a Purchase Receipt first. This configuration can be overridden for a particular supplier by enabling the 'Allow Purchase Invoice Creation Without Purchase Receipt' checkbox in the Supplier master.","If this option is configured 'Yes', nERP will prevent you from creating a Purchase Invoice without creating a Purchase Receipt first. This configuration can be overridden for a particular supplier by enabling the 'Allow Purchase Invoice Creation Without Purchase Receipt' checkbox in the Supplier master."
+"If you are maintaining stock of this Item in your Inventory, ERPNext will make a stock ledger entry for each transaction of this item.","If you are maintaining stock of this Item in your Inventory, nERP will make a stock ledger entry for each transaction of this item."
+"Learn about <a href=""https://docs.frappe.io/erpnext/user/manual/en/common_party_accounting"" rel=""noopener noreferrer"">Common Party</a>","Learn about Common Party"
+"Please add atleast one user on Allowed Users to allow Data Synchronization from Frappe CRM site.","Please add atleast one user on Allowed Users to allow Data Synchronization from External CRM site."
+"The stock for the item {0} in the {1} warehouse was negative on the {2}. You should create a positive entry {3} before the date {4} and time {5} to post the correct valuation rate. For more details, please read the <a href='https://docs.erpnext.com/docs/user/manual/en/stock-adjustment-cogs-with-negative-stock'>documentation<a>.","The stock for the item {0} in the {1} warehouse was negative on the {2}. You should create a positive entry {3} before the date {4} and time {5} to post the correct valuation rate."
+"There are two options to maintain valuation of stock. FIFO (first in - first out) and Moving Average. To understand this topic in detail please visit <a href='https://docs.frappe.io/erpnext/user/manual/en/calculation-of-valuation-rate-in-fifo-and-moving-average' target='_blank'>Item Valuation, FIFO and Moving Average.</a>","There are two options to maintain valuation of stock. FIFO (first in - first out) and Moving Average."
+"This action will unlink this account from any external service integrating ERPNext with your bank accounts. It cannot be undone. Are you certain ?","This action will unlink this account from any external service integrating nERP with your bank accounts. It cannot be undone. Are you certain ?"
+"This module is scheduled for deprecation and will be completely removed in version 17, please use <a href=""https://frappe.io/crm"">Frappe CRM</a> instead.","Track leads, opportunities and customers."
+"This module is scheduled for deprecation and will be completely removed in version 17, please use <a href=""https://frappe.io/helpdesk"">Frappe Helpdesk</a> instead.","Track issues and service agreements."
+"User not allowed to synchronize data from Frappe CRM on ERPNext. Contact System Manager of ERPNext.","User not allowed to synchronize data from External CRM on nERP. Contact System Manager of nERP."
+"WARNING: Exotel app has been separated from ERPNext, please install the app to continue using Exotel integration.","WARNING: Exotel app has been separated from nERP, please install the app to continue using Exotel integration."
+"Framework","System"

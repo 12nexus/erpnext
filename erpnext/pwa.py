@@ -4,7 +4,7 @@ Serves the web app manifest and the service worker from the site root so the
 service worker can control the whole origin. Branding can be overridden per
 site in site_config.json:
 
-    "pwa": {"name": "12Nexus Accounts", "short_name": "Accounts", "start_url": "/app/accounting"}
+    "pwa": {"name": "12Nexus Accounts", "short_name": "nERP", "start_url": "/app/accounting"}
 """
 
 import json
@@ -15,18 +15,18 @@ from werkzeug.wrappers import Response
 ICON_BASE = "/assets/erpnext/pwa"
 
 DEFAULTS = {
-	"name": "ERPNext Accounts",
+	"name": "nERP",
 	"short_name": "Accounts",
-	"description": "Accounts, finance dashboard and finance assistant",
+	"description": "Your company's books and operations, with an AI finance assistant",
 	"start_url": "/app/accounting",
-	"theme_color": "#ffffff",
+	"theme_color": "#021526",
 	"background_color": "#ffffff",
 }
 
 SERVICE_WORKER = """
 // Network-first service worker. Only static assets are cached; API calls and
 // documents always go to the server so the books are never shown stale.
-const CACHE = "erpnext-pwa-v1";
+const CACHE = "nerp-pwa-v1";
 const OFFLINE_URL = "/assets/erpnext/pwa/offline.html";
 
 self.addEventListener("install", (event) => {

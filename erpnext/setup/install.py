@@ -9,13 +9,14 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.desk.page.setup_wizard.setup_wizard import add_all_roles_to
 
+from erpnext.nerp import apply_branding
 from erpnext.setup.doctype.incoterm.incoterm import create_incoterms
 from erpnext.setup.utils import identity as _
 
 from .default_success_action import get_default_success_action
 
 default_mail_footer = """<div style="padding: 7px; text-align: right; color: #888"><small>Sent via
-	<a style="color: #888" href="http://frappe.io/erpnext">ERPNext</a></div>"""
+	<a style="color: #888" href="https://12nexus.net/products/nerp">nERP</a></div>"""
 
 
 def after_install():
@@ -42,6 +43,7 @@ def after_install():
 	create_letter_head()
 	toggle_hidden_fields()
 	grant_address_read_to_accounts_manager()
+	apply_branding()
 	frappe.db.commit()
 
 
@@ -272,7 +274,7 @@ def add_standard_navbar_items():
 
 
 def add_app_name():
-	frappe.db.set_single_value("System Settings", "app_name", "ERPNext")
+	frappe.db.set_single_value("System Settings", "app_name", "nERP")
 
 
 def update_roles():

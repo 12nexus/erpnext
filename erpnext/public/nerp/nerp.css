@@ -1,0 +1,154 @@
+/* nERP theme: the 12Nexus brand kit laid over the desk's design tokens.
+   Nexus Blue #004EF0, Ink #031427, Navy #021526, Signal Blue #3A7BFF, Sky #82ABFF, Mist #EEF3FB.
+   Only tokens are remapped, so every screen, dialog and report follows. Status colours stay as they are. */
+@font-face {
+	font-family: "Inter Tight";
+	src: url("/assets/erpnext/nerp/InterTight-var.woff2") format("woff2");
+	font-weight: 100 900;
+	font-display: swap;
+}
+
+:root,
+[data-theme="light"] {
+	--gray-50: #f6f9fd;
+	--gray-100: #eef3fb;
+	--gray-200: #e2e9f4;
+	--gray-300: #d2dcea;
+	--gray-400: #b4c0d3;
+	--gray-500: #8491a7;
+	--gray-600: #64728a;
+	--gray-700: #3f4e64;
+	--gray-800: #1f3049;
+	--gray-900: #031427;
+	--gray-950: #021526;
+	--blue-50: #f0f5ff;
+	--blue-100: #e3ecff;
+	--blue-200: #cddcff;
+	--blue-300: #a9c5ff;
+	--blue-400: #82abff;
+	--blue-500: #3a7bff;
+	--blue-600: #004ef0;
+	--blue-700: #0044d1;
+	--blue-800: #0038ad;
+	--blue-900: #062b80;
+	--blue-950: #031c52;
+	--primary: #004ef0;
+	--brand-color: #004ef0;
+	--btn-primary: #004ef0;
+	--checkbox-color: #004ef0;
+	--primary-color: #004ef0;
+	--progress-bar-bg: #004ef0;
+	--date-active-bg: #004ef0;
+	--date-active-text: #fff;
+}
+
+[data-theme="dark"] {
+	--gray-950: #021526;
+	--gray-900: #071d33;
+	--gray-800: #0e2842;
+	--gray-700: #16324f;
+	--gray-600: #213f60;
+	--gray-500: #345477;
+	--gray-450: #4a6a8e;
+	--gray-400: #89a0bd;
+	--gray-300: #b3c3d8;
+	--gray-200: #d0dcea;
+	--gray-100: #e6edf7;
+	--gray-50: #f6f9fd;
+	--primary: #3a7bff;
+	--brand-color: #3a7bff;
+	--btn-primary: #3a7bff;
+	--checkbox-color: #3a7bff;
+	--progress-bar-bg: #3a7bff;
+}
+
+/* the main action on every screen is Nexus Blue */
+.es-button:not([data-theme="red"]):not([data-theme="green"]):not([data-theme="blue"]) {
+	--bt-solid-bg: #004ef0;
+	--bt-solid-bg-hover: #0044d1;
+	--bt-solid-bg-active: #0038ad;
+	--bt-solid-fg: #fff;
+}
+[data-theme="dark"] .es-button:not([data-theme="red"]):not([data-theme="green"]):not([data-theme="blue"]) {
+	--bt-solid-bg: #1f63f5;
+	--bt-solid-bg-hover: #3a7bff;
+	--bt-solid-bg-active: #004ef0;
+}
+.btn.btn-primary,
+.btn.btn-primary:hover,
+.btn.btn-primary:focus {
+	color: #fff;
+}
+.btn.btn-primary:active {
+	color: #fff !important;
+	background-color: #0038ad !important;
+}
+
+/* navy rail: the sidebar and the dock use the on-dark palette in both themes */
+.body-sidebar,
+.dock {
+	--desk-sidebar-bg: #021526;
+	--dock-bg: #021526;
+	--surface-base: #021526;
+	--surface-sidebar: #021526;
+	--surface-gray-1: #071d33;
+	--surface-gray-2: #0f2a47;
+	--surface-gray-3: #173657;
+	--surface-gray-4: #213f60;
+	--surface-elevation-1: #071d33;
+	--surface-elevation-2: #12304f;
+	--surface-elevation-3: #173657;
+	--ink-gray-1: #213f60;
+	--ink-gray-2: #345477;
+	--ink-gray-3: #5b7899;
+	--ink-gray-4: #89a0bd;
+	--ink-gray-5: #9fb3cc;
+	--ink-gray-6: #b3c3d8;
+	--ink-gray-7: #d0dcea;
+	--ink-gray-8: #eef3fb;
+	--ink-gray-9: #fff;
+	--outline-gray-1: #12304f;
+	--outline-gray-2: #213f60;
+	--outline-gray-3: #345477;
+	--dock-ink: #9fb3cc;
+	--dock-ink-hover: #eef3fb;
+	--dock-ink-active: #fff;
+	--text-color: #eef3fb;
+	--heading-color: #fff;
+	--text-muted: #9fb3cc;
+	--text-light: #89a0bd;
+	--border-color: #12304f;
+	color: #eef3fb;
+}
+.body-sidebar .active-sidebar {
+	box-shadow: inset 2px 0 0 #3a7bff;
+}
+
+/* headings in Inter Tight, tight tracking */
+.page-title .title-text,
+.navbar-breadcrumbs,
+.workspace .ce-header,
+.ce-header,
+.modal-title,
+.form-dashboard-section .section-head,
+.widget .widget-title,
+h1, h2, h3, h4 {
+	font-family: "Inter Tight", Inter, system-ui, sans-serif;
+	letter-spacing: -0.015em;
+}
+
+.centered.splash img {
+	width: 168px !important;
+	max-width: 60vw !important;
+}
+[data-theme="dark"] .centered.splash img {
+	content: url("/assets/erpnext/nerp/nerp-logo-on-dark.svg");
+}
+
+.nerp-about { display: flex; flex-direction: column; gap: 16px; }
+.nerp-about img { width: 150px; }
+[data-theme="dark"] .nerp-about img { content: url("/assets/erpnext/nerp/nerp-logo-on-dark.svg"); }
+.nerp-about p { margin: 0; color: var(--ink-gray-7); }
+.nerp-about .nerp-legal { font-size: 12px; line-height: 1.6; color: var(--ink-gray-6); border-top: 1px solid var(--outline-gray-1); padding-top: 14px; }
+.nerp-about a { color: #004ef0; }
+[data-theme="dark"] .nerp-about a { color: #82abff; }
